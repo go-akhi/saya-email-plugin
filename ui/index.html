@@ -114,6 +114,48 @@
         .chat-header h3 {
             font-size: 15px;
             font-weight: 500;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .delete-btn {
+            background: #dc2626;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .delete-btn:hover {
+            background: #b91c1c;
+        }
+
+        .chat-header .classification {
+            display: flex;
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .classification-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .classification-group label {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .classification-group select {
+            padding: 4px 8px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            font-size: 12px;
+            background: var(--bg-primary);
         }
 
         .messages {
@@ -224,7 +266,25 @@
         </div>
         <div class="hidden" id="chatContent">
             <div class="chat-header">
-                <h3 id="chatTitle"></h3>
+                <h3>
+                    <span id="chatTitle"></span>
+                    <button class="delete-btn" id="deleteThreadBtn">Delete</button>
+                </h3>
+                <div class="classification">
+                    <div class="classification-group">
+                        <label for="cognitiveAxis">Cognitive:</label>
+                        <select id="cognitiveAxis">
+                            <option value="review">Review</option>
+                            <option value="task">Task</option>
+                            <option value="context">Context</option>
+                            <option value="memory">Memory</option>
+                        </select>
+                    </div>
+                    <div class="classification-group">
+                        <label for="contextAxis">Context:</label>
+                        <input type="text" id="contextAxis" placeholder="Enter context..." style="padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 12px;">
+                    </div>
+                </div>
             </div>
             <div class="messages" id="messages"></div>
             <div class="chat-input">
@@ -289,6 +349,9 @@
             document.getElementById("chatContent").classList.remove("hidden");
             document.getElementById("chatTitle").textContent = thread.title;
 
+            document.getElementById("cognitiveAxis").value = thread.cognitive_axis || 'review';
+            document.getElementById("contextAxis").value = thread.context_axis || '';
+
             const messages = JSON.parse(thread.messages || '[]');
             const container = document.getElementById("messages");
             
@@ -308,6 +371,11 @@
             const title = prompt("Enter chat title:");
             if (!title) return;
 
+            const cognitiveOptions = ["review", "task", "context", "memory"];
+            const cognitiveAxis = prompt(`Enter cognitive axis (${cognitiveOptions.join(', ')}):`, "review");
+            
+            const contextAxis = prompt("Enter context axis (optional):", "");
+
             const now = new Date().toISOString();
             await api.mutate({
                 operation: "create",
@@ -316,7 +384,8 @@
                     last_message_at: now,
                     message_count: 0,
                     messages: '[]',
-                    cognitive_axis: "review"
+                    cognitive_axis: cognitiveOptions.includes(cognitiveAxis) ? cognitiveAxis : "review",
+                    context_axis: contextAxis || ""
                 }
             });
 
@@ -361,6 +430,21 @@
             selectThread(selectedThreadId);
         }
 
+        async function deleteThread() {
+            if (!selectedThreadId) return;
+            if (!confirm("Are you sure you want to delete this chat?")) return;
+
+            await api.mutate({
+                operation: "delete",
+                id: selectedThreadId
+            });
+
+            selectedThreadId = null;
+            document.getElementById("chatContent").classList.add("hidden");
+            document.getElementById("noChatSelected").classList.remove("hidden");
+            loadThreads();
+        }
+
         function formatDate(dateStr) {
             if (!dateStr) return '';
             const date = new Date(dateStr);
@@ -377,6 +461,27 @@
         document.getElementById("messageForm").addEventListener("submit", (e) => {
             e.preventDefault();
             sendMessage();
+        });
+        document.getElementById("deleteThreadBtn").addEventListener("click", deleteThread);
+
+        document.getElementById("cognitiveAxis").addEventListener("change", async (e) => {
+            if (!selectedThreadId) return;
+            await api.mutate({
+                operation: "update",
+                id: selectedThreadId,
+                data: { cognitive_axis: e.target.value }
+            });
+            loadThreads();
+        });
+
+        document.getElementById("contextAxis").addEventListener("change", async (e) => {
+            if (!selectedThreadId) return;
+            await api.mutate({
+                operation: "update",
+                id: selectedThreadId,
+                data: { context_axis: e.target.value }
+            });
+            loadThreads();
         });
 
         loadThreads();
