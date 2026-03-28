@@ -1,0 +1,61 @@
+{
+    "name": "chat",
+    "display_name": "Chat",
+    "icon": "💬",
+    "version": "0.1.0",
+    "columns": [
+        {
+            "name": "title",
+            "display": "Title",
+            "type": "main",
+            "dtype": "text",
+            "sortable": true
+        },
+        {
+            "name": "last_message_at",
+            "display": "Last Message",
+            "type": "secondary",
+            "dtype": "date",
+            "sortable": true
+        },
+        {
+            "name": "message_count",
+            "display": "Messages",
+            "type": "secondary",
+            "dtype": "number",
+            "sortable": false
+        },
+        {
+            "name": "messages",
+            "display": "Chat",
+            "type": "secondary",
+            "dtype": "text",
+            "sortable": false
+        },
+        {
+            "name": "cognitive_axis",
+            "display": "Axis",
+            "type": "filterable",
+            "dtype": "enum",
+            "sortable": true
+        },
+        {
+            "name": "context_axis",
+            "display": "Context",
+            "type": "filterable",
+            "dtype": "text",
+            "sortable": false
+        }
+    ],
+    "ai_actions": [
+        {
+            "id": "classify",
+            "label": "Classify Chat",
+            "context_columns": ["title", "messages"],
+            "result_mapping": {
+                "cognitive_axis": "cognitive_axis",
+                "context_axis": "context_axis"
+            }
+        }
+    ]
+}

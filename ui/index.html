@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat</title>
+    <style>
+        :root {
+            --bg-primary: #faf9f7;
+            --bg-card: #ffffff;
+            --bg-hover: #f0efec;
+            --text-primary: #1a1a1a;
+            --text-secondary: #6b6a67;
+            --text-muted: #a09f9c;
+            --border: #e5e4e1;
+            --accent: #d97706;
+            --radius: 6px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+
+        .thread-list {
+            width: 280px;
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-card);
+        }
+
+        .thread-list-header {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .thread-list-header h2 {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .new-chat-btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .new-chat-btn:hover {
+            opacity: 0.9;
+        }
+
+        .threads {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .thread-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            transition: background-color 150ms;
+        }
+
+        .thread-item:hover {
+            background: var(--bg-hover);
+        }
+
+        .thread-item.selected {
+            background: var(--bg-hover);
+            border-left: 3px solid var(--accent);
+        }
+
+        .thread-title {
+            font-weight: 500;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .thread-meta {
+            font-size: 12px;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .chat-view {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-header {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-card);
+        }
+
+        .chat-header h3 {
+            font-size: 15px;
+            font-weight: 500;
+        }
+
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .message {
+            max-width: 70%;
+            padding: 10px 14px;
+            border-radius: var(--radius);
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: var(--accent);
+            color: white;
+        }
+
+        .message.assistant {
+            align-self: flex-start;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+        }
+
+        .message-timestamp {
+            font-size: 10px;
+            opacity: 0.7;
+            margin-top: 4px;
+        }
+
+        .chat-input {
+            padding: 16px;
+            border-top: 1px solid var(--border);
+            background: var(--bg-card);
+        }
+
+        .chat-input form {
+            display: flex;
+            gap: 8px;
+        }
+
+        .chat-input input {
+            flex: 1;
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            font-size: 14px;
+            outline: none;
+        }
+
+        .chat-input input:focus {
+            border-color: var(--accent);
+        }
+
+        .chat-input button {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-muted);
+            flex: 1;
+        }
+
+        .empty-state h3 {
+            font-size: 18px;
+            margin-bottom: 8px;
+            color: var(--text-secondary);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="thread-list">
+        <div class="thread-list-header">
+            <h2>Chats</h2>
+            <button class="new-chat-btn" id="newChatBtn">+ New</button>
+        </div>
+        <div class="threads" id="threadList">
+            <div class="empty-state">Loading...</div>
+        </div>
+    </div>
+
+    <div class="chat-view" id="chatView">
+        <div class="empty-state" id="noChatSelected">
+            <h3>Select a chat</h3>
+            <p>Choose a conversation from the list or start a new one</p>
+        </div>
+        <div class="hidden" id="chatContent">
+            <div class="chat-header">
+                <h3 id="chatTitle"></h3>
+            </div>
+            <div class="messages" id="messages"></div>
+            <div class="chat-input">
+                <form id="messageForm">
+                    <input type="text" id="messageInput" placeholder="Type a message...">
+                    <button type="submit">Send</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { SayaApi } from "./saya-api/index.ts";
+
+        const api = new SayaApi("chat");
+        api.connect(window.parent);
+
+        let selectedThreadId = null;
+
+        async function loadThreads() {
+            try {
+                const threads = await api.query({
+                    sort: { column: "last_message_at", direction: "desc" }
+                });
+
+                const list = document.getElementById("threadList");
+
+                if (threads.length === 0) {
+                    list.innerHTML = '<div class="empty-state">No chats yet</div>';
+                    return;
+                }
+
+                list.innerHTML = threads.map(thread => `
+                    <div class="thread-item ${thread.id === selectedThreadId ? 'selected' : ''}" 
+                         data-id="${thread.id}">
+                        <div class="thread-title">${escapeHtml(thread.title)}</div>
+                        <div class="thread-meta">
+                            <span>${thread.message_count} messages</span>
+                            <span>${formatDate(thread.last_message_at)}</span>
+                        </div>
+                    </div>
+                `).join('');
+
+                list.querySelectorAll('.thread-item').forEach(item => {
+                    item.addEventListener('click', () => selectThread(item.dataset.id));
+                });
+            } catch (error) {
+                console.error('Failed to load threads:', error);
+                document.getElementById("threadList").innerHTML = 
+                    '<div class="empty-state">Error loading chats</div>';
+            }
+        }
+
+        async function selectThread(id) {
+            selectedThreadId = id;
+            const threads = await api.query({ filters: { id } });
+            const thread = threads[0];
+
+            if (!thread) return;
+
+            document.getElementById("noChatSelected").classList.add("hidden");
+            document.getElementById("chatContent").classList.remove("hidden");
+            document.getElementById("chatTitle").textContent = thread.title;
+
+            const messages = JSON.parse(thread.messages || '[]');
+            const container = document.getElementById("messages");
+            
+            container.innerHTML = messages.map(msg => `
+                <div class="message ${msg.role}">
+                    ${escapeHtml(msg.content)}
+                    <div class="message-timestamp">${formatDate(msg.timestamp)}</div>
+                </div>
+            `).join('');
+
+            container.scrollTop = container.scrollHeight;
+
+            loadThreads();
+        }
+
+        async function createNewThread() {
+            const title = prompt("Enter chat title:");
+            if (!title) return;
+
+            const now = new Date().toISOString();
+            await api.mutate({
+                operation: "create",
+                data: {
+                    title,
+                    last_message_at: now,
+                    message_count: 0,
+                    messages: '[]',
+                    cognitive_axis: "review"
+                }
+            });
+
+            loadThreads();
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById("messageInput");
+            const content = input.value.trim();
+            if (!content || !selectedThreadId) return;
+
+            const threads = await api.query({ filters: { id: selectedThreadId } });
+            const thread = threads[0];
+            if (!thread) return;
+
+            const messages = JSON.parse(thread.messages || '[]');
+            const now = new Date().toISOString();
+
+            messages.push({
+                role: "user",
+                content,
+                timestamp: now
+            });
+
+            messages.push({
+                role: "assistant",
+                content: "This is a placeholder response. Connect an AI service to enable real responses.",
+                timestamp: new Date().toISOString()
+            });
+
+            await api.mutate({
+                operation: "update",
+                id: selectedThreadId,
+                data: {
+                    messages: JSON.stringify(messages),
+                    last_message_at: messages[messages.length - 1].timestamp,
+                    message_count: messages.length
+                }
+            });
+
+            input.value = '';
+            selectThread(selectedThreadId);
+        }
+
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        document.getElementById("newChatBtn").addEventListener("click", createNewThread);
+        document.getElementById("messageForm").addEventListener("submit", (e) => {
+            e.preventDefault();
+            sendMessage();
+        });
+
+        loadThreads();
+        api.subscribe('items_changed', () => loadThreads());
+    </script>
+</body>
+</html>
