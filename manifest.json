@@ -2,7 +2,7 @@
     "name": "chat",
     "display_name": "Chat",
     "icon": "💬",
-    "version": "0.1.0",
+    "version": "v0.1.0-beta",
     "columns": [
         {
             "name": "title",
