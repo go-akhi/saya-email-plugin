@@ -3,12 +3,15 @@ import type {
   QueryOptions,
   MutationOptions,
   AiActionRequest,
+  CompletionRequest,
+  CompletionResponse,
   SubscriptionOptions,
   SayaMessage,
   ResponsePayload,
   PluginInfo,
   PluginManifest,
   PluginSettings,
+  ErrorPayload,
 } from "./types";
 
 function generateId(): string {
@@ -85,7 +88,7 @@ export class SayaApi {
     }
   }
 
-  private sendMessage<T = unknown>(message: Omit<SayaMessage, "id" | "source">, timeout = 30000): Promise<T> {
+  private sendMessage<T = unknown>(message: Omit<SayaMessage, "id" | "source">, timeout = 10000): Promise<T> {
     return new Promise((resolve, reject) => {
       if (!this.iframe) {
         reject(new Error("Not connected to core"));
@@ -133,6 +136,14 @@ export class SayaApi {
   async aiAction(options: AiActionRequest): Promise<Record<string, unknown>> {
     return this.sendMessage<Record<string, unknown>>({
       type: "ai_action",
+      payload: options,
+      plugin: this.pluginName,
+    });
+  }
+
+  async complete(options: CompletionRequest): Promise<CompletionResponse> {
+    return this.sendMessage<CompletionResponse>({
+      type: "complete",
       payload: options,
       plugin: this.pluginName,
     });
@@ -194,6 +205,14 @@ export class SayaApi {
     return this.sendMessage<PluginSettings>({
       type: "query",
       payload: { plugin: this.pluginName, operation: "load_settings" },
+      plugin: this.pluginName,
+    });
+  }
+
+  async showError(payload: ErrorPayload): Promise<void> {
+    return this.sendMessage<void>({
+      type: "show_error",
+      payload,
       plugin: this.pluginName,
     });
   }

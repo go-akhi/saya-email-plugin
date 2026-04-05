@@ -26,6 +26,7 @@
             height: 100vh;
             overflow: hidden;
             display: flex;
+            position: relative;
         }
 
         .thread-list {
@@ -167,6 +168,12 @@
             gap: 12px;
         }
 
+        #messagesContainer {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+        }
+
         .message {
             max-width: 70%;
             padding: 10px 14px;
@@ -185,6 +192,23 @@
             align-self: flex-start;
             background: var(--bg-card);
             border: 1px solid var(--border);
+        }
+
+        .message.error-message {
+            align-self: stretch;
+            max-width: 100%;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            font-size: 13px;
+        }
+
+        .message.loading-bubble {
+            align-self: flex-start;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            font-style: italic;
         }
 
         .message-timestamp {
@@ -246,25 +270,62 @@
         .hidden {
             display: none !important;
         }
+
+        #toast-container {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .toast {
+            padding: 12px 16px;
+            border-radius: var(--radius);
+            font-size: 13px;
+            color: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            animation: toast-in 200ms ease-out;
+            max-width: 320px;
+            pointer-events: auto;
+        }
+
+        .toast.error { background: #dc2626; }
+        .toast.warning { background: #d97706; }
+        .toast.info { background: #2563eb; }
+
+        .toast.hiding {
+            animation: toast-out 200ms ease-in forwards;
+        }
+
+        @keyframes toast-in {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        @keyframes toast-out {
+            from { opacity: 1; transform: translateX(0); }
+            to { opacity: 0; transform: translateX(20px); }
+        }
     </style>
 </head>
 <body>
+    <div id="toast-container"></div>
     <div class="thread-list">
         <div class="thread-list-header">
             <h2>Chats</h2>
             <button class="new-chat-btn" id="newChatBtn">+ New</button>
         </div>
         <div class="threads" id="threadList">
-            <div class="empty-state">Loading...</div>
+            <div class="empty-state">Your chats will show up here</div>
         </div>
     </div>
 
     <div class="chat-view" id="chatView">
-        <div class="empty-state" id="noChatSelected">
-            <h3>Select a chat</h3>
-            <p>Choose a conversation from the list or start a new one</p>
-        </div>
-        <div class="hidden" id="chatContent">
+        <div class="hidden" id="chatHeader">
             <div class="chat-header">
                 <h3>
                     <span id="chatTitle"></span>
@@ -286,13 +347,19 @@
                     </div>
                 </div>
             </div>
+        </div>
+        <div class="empty-state" id="noChatSelected">
+            <h3>Select a chat</h3>
+            <p>Choose a conversation from the list or start a new one</p>
+        </div>
+        <div class="hidden" id="messagesContainer">
             <div class="messages" id="messages"></div>
-            <div class="chat-input">
-                <form id="messageForm">
-                    <input type="text" id="messageInput" placeholder="Type a message...">
-                    <button type="submit">Send</button>
-                </form>
-            </div>
+        </div>
+        <div class="chat-input">
+            <form id="messageForm">
+                <input type="text" id="messageInput" placeholder="Type a message...">
+                <button type="submit">Send</button>
+            </form>
         </div>
     </div>
 
@@ -333,6 +400,7 @@
                 });
             } catch (error) {
                 console.error('Failed to load threads:', error);
+                showToast("Could not load chats: " + error.message);
                 document.getElementById("threadList").innerHTML = 
                     '<div class="empty-state">Error loading chats</div>';
             }
@@ -346,7 +414,8 @@
             if (!thread) return;
 
             document.getElementById("noChatSelected").classList.add("hidden");
-            document.getElementById("chatContent").classList.remove("hidden");
+            document.getElementById("chatHeader").classList.remove("hidden");
+            document.getElementById("messagesContainer").classList.remove("hidden");
             document.getElementById("chatTitle").textContent = thread.title;
 
             document.getElementById("cognitiveAxis").value = thread.cognitive_axis || 'review';
@@ -354,7 +423,7 @@
 
             const messages = JSON.parse(thread.messages || '[]');
             const container = document.getElementById("messages");
-            
+
             container.innerHTML = messages.map(msg => `
                 <div class="message ${msg.role}">
                     ${escapeHtml(msg.content)}
@@ -376,58 +445,119 @@
             
             const contextAxis = prompt("Enter context axis (optional):", "");
 
-            const now = new Date().toISOString();
-            await api.mutate({
-                operation: "create",
-                data: {
-                    title,
-                    last_message_at: now,
-                    message_count: 0,
-                    messages: '[]',
-                    cognitive_axis: cognitiveOptions.includes(cognitiveAxis) ? cognitiveAxis : "review",
-                    context_axis: contextAxis || ""
-                }
-            });
+            try {
+                const now = new Date().toISOString();
+                const newThread = await api.mutate({
+                    operation: "create",
+                    data: {
+                        title,
+                        last_message_at: now,
+                        message_count: 0,
+                        messages: '[]',
+                        cognitive_axis: cognitiveOptions.includes(cognitiveAxis) ? cognitiveAxis : "review",
+                        context_axis: contextAxis || ""
+                    }
+                });
 
-            loadThreads();
+                await loadThreads();
+                if (newThread && newThread.id) {
+                    selectThread(newThread.id);
+                }
+            } catch (error) {
+                console.error('Failed to create thread:', error);
+                showToast("Could not create chat: " + error.message);
+            }
         }
 
         async function sendMessage() {
             const input = document.getElementById("messageInput");
+            const submitBtn = document.querySelector("#messageForm button");
             const content = input.value.trim();
-            if (!content || !selectedThreadId) return;
+            if (!content) return;
+            if (!selectedThreadId) {
+                showToast("Select or create a chat first", "info");
+                return;
+            }
 
-            const threads = await api.query({ filters: { id: selectedThreadId } });
-            const thread = threads[0];
-            if (!thread) return;
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Sending...";
 
-            const messages = JSON.parse(thread.messages || '[]');
-            const now = new Date().toISOString();
-
-            messages.push({
-                role: "user",
-                content,
-                timestamp: now
-            });
-
-            messages.push({
-                role: "assistant",
-                content: "This is a placeholder response. Connect an AI service to enable real responses.",
-                timestamp: new Date().toISOString()
-            });
-
-            await api.mutate({
-                operation: "update",
-                id: selectedThreadId,
-                data: {
-                    messages: JSON.stringify(messages),
-                    last_message_at: messages[messages.length - 1].timestamp,
-                    message_count: messages.length
+            try {
+                const threads = await api.query({ filters: { id: selectedThreadId } });
+                const thread = threads[0];
+                if (!thread) {
+                    showToast("Chat thread not found", "warning");
+                    return;
                 }
-            });
 
-            input.value = '';
-            selectThread(selectedThreadId);
+                const messages = JSON.parse(thread.messages || '[]');
+                const now = new Date().toISOString();
+
+                messages.push({
+                    role: "user",
+                    content,
+                    timestamp: now
+                });
+
+                const container = document.getElementById("messages");
+                const userBubble = document.createElement("div");
+                userBubble.className = "message user";
+                userBubble.innerHTML = `${escapeHtml(content)}<div class="message-timestamp">${formatDate(now)}</div>`;
+                container.appendChild(userBubble);
+
+                const loadingBubble = document.createElement("div");
+                loadingBubble.className = "message assistant loading-bubble";
+                loadingBubble.textContent = "Thinking...";
+                container.appendChild(loadingBubble);
+                container.scrollTop = container.scrollHeight;
+
+                input.value = '';
+
+                const conversationHistory = messages
+                    .filter(m => m.role === "user" || m.role === "assistant")
+                    .map(m => m.content)
+                    .join("\n\n");
+
+                const response = await api.complete({
+                    user: conversationHistory
+                });
+
+                container.removeChild(loadingBubble);
+
+                messages.push({
+                    role: "assistant",
+                    content: response.content,
+                    timestamp: new Date().toISOString()
+                });
+
+                await api.mutate({
+                    operation: "update",
+                    id: selectedThreadId,
+                    data: {
+                        messages: JSON.stringify(messages),
+                        last_message_at: messages[messages.length - 1].timestamp,
+                        message_count: messages.length
+                    }
+                });
+
+                await selectThread(selectedThreadId);
+            } catch (error) {
+                console.error('Failed to send message:', error);
+                const container = document.getElementById("messages");
+                if (container) {
+                    const loading = container.querySelector(".loading-bubble");
+                    if (loading) loading.remove();
+                    const errorMsg = document.createElement("div");
+                    errorMsg.className = "message assistant error-message";
+                    errorMsg.textContent = `Failed to send message: ${error.message}`;
+                    container.appendChild(errorMsg);
+                    container.scrollTop = container.scrollHeight;
+                }
+                showToast(error.message);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Send";
+            }
         }
 
         async function deleteThread() {
@@ -440,8 +570,10 @@
             });
 
             selectedThreadId = null;
-            document.getElementById("chatContent").classList.add("hidden");
+            document.getElementById("chatHeader").classList.add("hidden");
+            document.getElementById("messagesContainer").classList.add("hidden");
             document.getElementById("noChatSelected").classList.remove("hidden");
+            document.getElementById("messages").innerHTML = '';
             loadThreads();
         }
 
@@ -455,6 +587,18 @@
             const div = document.createElement('div');
             div.textContent = text;
             return div.innerHTML;
+        }
+
+        function showToast(message, type = "error") {
+            const container = document.getElementById("toast-container");
+            const toast = document.createElement("div");
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add("hiding");
+                toast.addEventListener("animationend", () => toast.remove());
+            }, 4000);
         }
 
         document.getElementById("newChatBtn").addEventListener("click", createNewThread);
@@ -486,6 +630,10 @@
 
         loadThreads();
         api.subscribe('items_changed', () => loadThreads());
+
+        if (!api.isConnected) {
+            showToast("Not connected to Saya Core", "warning");
+        }
     </script>
 </body>
 </html>

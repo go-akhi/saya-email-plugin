@@ -93,8 +93,33 @@ export type MessageType =
   | "subscribe"
   | "unsubscribe"
   | "ai_action"
+  | "show_error"
+  | "complete"
   | "response"
   | "event";
+
+export interface ErrorPayload {
+  title?: string;
+  message: string;
+  type?: "error" | "warning" | "info";
+}
+
+export interface CompletionRequest {
+  user: string;
+  system?: string;
+  temperature?: number;
+  max_tokens?: number;
+}
+
+export interface CompletionResponse {
+  content: string;
+  model: string;
+  usage?: {
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+  };
+}
 
 export interface SayaMessage {
   id: string;
